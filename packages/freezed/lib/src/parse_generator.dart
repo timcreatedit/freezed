@@ -1,3 +1,6 @@
+// Analyzer 8 marks required replacement element APIs as experimental.
+// ignore_for_file: experimental_member_use
+
 import 'dart:async';
 
 import 'package:analyzer/dart/analysis/results.dart';
@@ -8,27 +11,29 @@ import 'package:build/build.dart';
 import 'package:collection/collection.dart';
 import 'package:source_gen/source_gen.dart';
 
-abstract class ParserGenerator<GlobalData, Data, Annotation>
-    extends GeneratorForAnnotation<Annotation> {
+abstract class ParserGenerator<GlobalData, Data, AnnotationT>
+    extends GeneratorForAnnotation<AnnotationT> {
   @override
   FutureOr<String> generate(
     LibraryReader oldLibrary,
     BuildStep buildStep,
   ) async {
-    final classesForUniqueSource = <Uri, ClassElement>{
-      for (final clazz in oldLibrary.classes) clazz.source.uri: clazz
+    final classesForUniqueSource = <Uri, Fragment>{
+      for (final clazz in oldLibrary.classes)
+        clazz.firstFragment.libraryFragment.source.uri: clazz.firstFragment,
     };
     if (classesForUniqueSource.isEmpty) return '';
 
-    final units = await Stream.fromFutures(
-      classesForUniqueSource.values.map(
-        (e) => buildStep.resolver.astNodeFor(e, resolve: true),
-      ),
-    )
-        .where((e) => e != null)
-        .map((e) => e!.root)
-        .cast<CompilationUnit>()
-        .toList();
+    final units =
+        await Stream.fromFutures(
+              classesForUniqueSource.values.map(
+                (e) => buildStep.resolver.astNodeFor(e, resolve: true),
+              ),
+            )
+            .where((e) => e != null)
+            .map((e) => e!.root)
+            .cast<CompilationUnit>()
+            .toList();
 
     final values = StringBuffer();
     final globalData = parseGlobalData(units);
@@ -36,8 +41,9 @@ abstract class ParserGenerator<GlobalData, Data, Annotation>
 
     for (final unit in units) {
       for (var declaration in unit.declarations) {
-        final declaredElement = declaration.declaredElement;
-        if (declaredElement == null) continue;
+        final declaredFragment = declaration.declaredFragment;
+        if (declaredFragment == null) continue;
+        final declaredElement = declaredFragment.element;
 
         final annotation = typeChecker.firstAnnotationOf(
           declaredElement,
@@ -96,11 +102,12 @@ abstract class ParserGenerator<GlobalData, Data, Annotation>
     if (annotation == null) return;
 
     final unit = await element.session!.getResolvedUnit(
-      element.source!.fullName,
+      element.firstFragment.libraryFragment!.source.fullName,
     );
     unit as ResolvedUnitResult;
     final Object? ast = unit.unit.declarations.firstWhereOrNull(
-      (declaration) => declaration.declaredElement?.name == element.name!,
+      (declaration) =>
+          declaration.declaredFragment!.element.name == element.name!,
     );
     if (ast == null) {
       throw InvalidGenerationSourceError('Ast not found', element: element);

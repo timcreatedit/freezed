@@ -1,3 +1,6 @@
+// Analyzer 8 marks required replacement element APIs as experimental.
+// ignore_for_file: experimental_member_use
+
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:build/build.dart';
@@ -11,9 +14,16 @@ class GenericsDefinitionTemplate {
   GenericsDefinitionTemplate(this.typeParameters);
 
   factory GenericsDefinitionTemplate.fromGenericElement(
-      List<TypeParameterElement> generics) {
+    List<TypeParameterElement> generics,
+  ) {
     return GenericsDefinitionTemplate(
-      generics.map((e) => e.getDisplayString()).toList(),
+      generics.map((e) {
+        final name = e.name!;
+        final bound = e.bound;
+        return bound == null
+            ? name
+            : '$name extends ${bound.getDisplayString()}';
+      }).toList(),
     );
   }
 
@@ -37,9 +47,7 @@ class GenericsParameterTemplate {
   factory GenericsParameterTemplate.fromGenericElement(
     List<TypeParameterElement> generics,
   ) {
-    return GenericsParameterTemplate(
-      generics.map((e) => e.name).toList(),
-    );
+    return GenericsParameterTemplate(generics.map((e) => e.name!).toList());
   }
   final List<String> typeParameters;
 
@@ -69,10 +77,10 @@ class ParametersTemplate {
     required bool addImplicitFinal,
   }) async {
     Future<Parameter> asParameter(FormalParameter p) async {
-      final e = p.declaredElement!;
+      final e = p.declaredFragment!.element;
 
       final value = Parameter(
-        name: e.name,
+        name: e.name!,
         isNullable: e.type.isNullable,
         isDartList: e.type.isDartCoreList,
         isDartMap: e.type.isDartCoreMap,
@@ -81,7 +89,7 @@ class ParametersTemplate {
         isRequired: e.isRequiredNamed,
         isFinal: addImplicitFinal || e.isFinal,
         type: parseTypeSource(e),
-        decorators: parseDecorators(e.metadata),
+        decorators: parseDecorators(e.metadata.annotations),
         doc: p.documentation,
         isPossiblyDartCollection: e.type.isPossiblyDartCollection,
         showDefaultValue: true,
@@ -130,16 +138,18 @@ class ParametersTemplate {
 
   ParametersTemplate asExpanded({bool showDefaultValue = false}) {
     return mapParameters((parameter) {
-      return Parameter.fromParameter(parameter)
-          .copyWith(showDefaultValue: showDefaultValue);
+      return Parameter.fromParameter(
+        parameter,
+      ).copyWith(showDefaultValue: showDefaultValue);
     });
   }
 
   ParametersTemplate mapParameters(Parameter Function(Parameter parameter) cb) {
     return ParametersTemplate(
       requiredPositionalParameters.map(cb).toList(),
-      optionalPositionalParameters:
-          optionalPositionalParameters.map(cb).toList(),
+      optionalPositionalParameters: optionalPositionalParameters
+          .map(cb)
+          .toList(),
       namedParameters: namedParameters.map(cb).toList(),
     );
   }
@@ -196,22 +206,22 @@ class Parameter {
   });
 
   Parameter.fromParameter(Parameter p)
-      : this(
-          name: p.name,
-          type: p.type,
-          isNullable: p.isNullable,
-          defaultValueSource: p.defaultValueSource,
-          isFinal: p.isFinal,
-          isRequired: p.isRequired,
-          isDartList: p.isDartList,
-          isDartMap: p.isDartMap,
-          isDartSet: p.isDartSet,
-          decorators: p.decorators,
-          showDefaultValue: p.showDefaultValue,
-          doc: p.doc,
-          isPossiblyDartCollection: p.isPossiblyDartCollection,
-          parameterElement: p.parameterElement,
-        );
+    : this(
+        name: p.name,
+        type: p.type,
+        isNullable: p.isNullable,
+        defaultValueSource: p.defaultValueSource,
+        isFinal: p.isFinal,
+        isRequired: p.isRequired,
+        isDartList: p.isDartList,
+        isDartMap: p.isDartMap,
+        isDartSet: p.isDartSet,
+        decorators: p.decorators,
+        showDefaultValue: p.showDefaultValue,
+        doc: p.doc,
+        isPossiblyDartCollection: p.isPossiblyDartCollection,
+        parameterElement: p.parameterElement,
+      );
 
   final String? type;
   final String name;
@@ -226,7 +236,7 @@ class Parameter {
   final bool isPossiblyDartCollection;
   final bool isFinal;
   final String doc;
-  final ParameterElement? parameterElement;
+  final FormalParameterElement? parameterElement;
 
   Parameter copyWith({
     String? type,
@@ -243,24 +253,23 @@ class Parameter {
     bool? isDartMap,
     bool? isDartSet,
     bool? isFinal,
-  }) =>
-      Parameter(
-        type: type ?? this.type,
-        name: name ?? this.name,
-        isNullable: isNullable ?? this.isNullable,
-        defaultValueSource: defaultValueSource ?? this.defaultValueSource,
-        isRequired: isRequired ?? this.isRequired,
-        decorators: decorators ?? this.decorators,
-        showDefaultValue: showDefaultValue ?? this.showDefaultValue,
-        doc: doc ?? this.doc,
-        isDartMap: isDartMap ?? this.isDartMap,
-        isDartSet: isDartSet ?? this.isDartSet,
-        isDartList: isDartList ?? this.isDartList,
-        isFinal: isFinal ?? this.isFinal,
-        isPossiblyDartCollection:
-            isPossiblyDartCollection ?? this.isPossiblyDartCollection,
-        parameterElement: parameterElement,
-      );
+  }) => Parameter(
+    type: type ?? this.type,
+    name: name ?? this.name,
+    isNullable: isNullable ?? this.isNullable,
+    defaultValueSource: defaultValueSource ?? this.defaultValueSource,
+    isRequired: isRequired ?? this.isRequired,
+    decorators: decorators ?? this.decorators,
+    showDefaultValue: showDefaultValue ?? this.showDefaultValue,
+    doc: doc ?? this.doc,
+    isDartMap: isDartMap ?? this.isDartMap,
+    isDartSet: isDartSet ?? this.isDartSet,
+    isDartList: isDartList ?? this.isDartList,
+    isFinal: isFinal ?? this.isFinal,
+    isPossiblyDartCollection:
+        isPossiblyDartCollection ?? this.isPossiblyDartCollection,
+    parameterElement: parameterElement,
+  );
 
   @override
   String toString() {
@@ -295,40 +304,40 @@ class LocalParameter extends Parameter {
     required List<String> decorators,
     required String doc,
     required bool isPossiblyDartCollection,
-    required ParameterElement? parameterElement,
+    required FormalParameterElement? parameterElement,
   }) : super(
-          name: name,
-          type: type,
-          isFinal: isFinal,
-          isNullable: isNullable,
-          showDefaultValue: true,
-          isRequired: isRequired,
-          isDartList: isDartList,
-          isDartMap: isDartMap,
-          isDartSet: isDartSet,
-          decorators: decorators,
-          defaultValueSource: defaultValueSource,
-          doc: doc,
-          isPossiblyDartCollection: isPossiblyDartCollection,
-          parameterElement: parameterElement,
-        );
+         name: name,
+         type: type,
+         isFinal: isFinal,
+         isNullable: isNullable,
+         showDefaultValue: true,
+         isRequired: isRequired,
+         isDartList: isDartList,
+         isDartMap: isDartMap,
+         isDartSet: isDartSet,
+         decorators: decorators,
+         defaultValueSource: defaultValueSource,
+         doc: doc,
+         isPossiblyDartCollection: isPossiblyDartCollection,
+         parameterElement: parameterElement,
+       );
 
   LocalParameter.fromParameter(Parameter p)
-      : this(
-          name: p.name,
-          type: p.type,
-          isNullable: p.isNullable,
-          defaultValueSource: p.defaultValueSource,
-          isFinal: p.isFinal,
-          isRequired: p.isRequired,
-          isDartList: p.isDartList,
-          isDartMap: p.isDartMap,
-          isDartSet: p.isDartSet,
-          decorators: p.decorators,
-          doc: p.doc,
-          isPossiblyDartCollection: p.isPossiblyDartCollection,
-          parameterElement: p.parameterElement,
-        );
+    : this(
+        name: p.name,
+        type: p.type,
+        isNullable: p.isNullable,
+        defaultValueSource: p.defaultValueSource,
+        isFinal: p.isFinal,
+        isRequired: p.isRequired,
+        isDartList: p.isDartList,
+        isDartMap: p.isDartMap,
+        isDartSet: p.isDartSet,
+        decorators: p.decorators,
+        doc: p.doc,
+        isPossiblyDartCollection: p.isPossiblyDartCollection,
+        parameterElement: p.parameterElement,
+      );
 
   @override
   String toString() {
@@ -361,23 +370,23 @@ class CallbackParameter extends Parameter {
     required this.parameters,
     required String doc,
     required bool isPossiblyDartCollection,
-    required ParameterElement? parameterElement,
+    required FormalParameterElement? parameterElement,
   }) : super(
-          name: name,
-          type: type,
-          isNullable: isNullable,
-          showDefaultValue: false,
-          isRequired: isRequired,
-          isFinal: isFinal,
-          isDartList: isDartList,
-          isDartMap: isDartMap,
-          isDartSet: isDartSet,
-          decorators: decorators,
-          defaultValueSource: defaultValueSource,
-          doc: doc,
-          isPossiblyDartCollection: isPossiblyDartCollection,
-          parameterElement: parameterElement,
-        );
+         name: name,
+         type: type,
+         isNullable: isNullable,
+         showDefaultValue: false,
+         isRequired: isRequired,
+         isFinal: isFinal,
+         isDartList: isDartList,
+         isDartMap: isDartMap,
+         isDartSet: isDartSet,
+         decorators: decorators,
+         defaultValueSource: defaultValueSource,
+         doc: doc,
+         isPossiblyDartCollection: isPossiblyDartCollection,
+         parameterElement: parameterElement,
+       );
 
   final ParametersTemplate parameters;
 

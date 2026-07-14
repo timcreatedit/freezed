@@ -3,7 +3,7 @@ import 'package:collection/collection.dart';
 
 extension FindAllAvailableTopLevelElements on LibraryElement {
   bool isFromPackage(String packageName) {
-    return librarySource.fullName.startsWith('/$packageName/');
+    return firstFragment.source.fullName.startsWith('/$packageName/');
   }
 
   /// Recursively loops at the import/export directives to know what is available
@@ -18,7 +18,7 @@ extension FindAllAvailableTopLevelElements on LibraryElement {
       key: _LibraryKey(
         hideStatements: {},
         showStatements: {},
-        librarySource: librarySource.fullName,
+        librarySource: firstFragment.source.fullName,
       ),
     );
   }
@@ -28,17 +28,17 @@ extension FindAllAvailableTopLevelElements on LibraryElement {
     required bool checkExports,
     required _LibraryKey key,
   }) sync* {
-    yield* topLevelElements;
+    yield* children;
 
     final librariesToCheck = checkExports
-        ? units
-            .expand((e) => e.libraryExports)
-            .map(_LibraryDirectives.fromExport)
-            .nonNulls
-        : units
-            .expand((e) => e.libraryImports)
-            .map(_LibraryDirectives.fromImport)
-            .nonNulls;
+        ? fragments
+              .expand((e) => e.libraryExports)
+              .map(_LibraryDirectives.fromExport)
+              .nonNulls
+        : fragments
+              .expand((e) => e.libraryImports)
+              .map(_LibraryDirectives.fromImport)
+              .nonNulls;
 
     for (final directive in librariesToCheck) {
       if (!visitedLibraryPaths.add(directive.key)) {
@@ -47,19 +47,17 @@ extension FindAllAvailableTopLevelElements on LibraryElement {
 
       yield* directive.library
           ._findAllAvailableTopLevelElements(
-        visitedLibraryPaths,
-        checkExports: true,
-        key: directive.key,
-      )
-          .where(
-        (element) {
-          return (directive.showStatements.isEmpty &&
-                  directive.hideStatements.isEmpty) ||
-              (directive.hideStatements.isNotEmpty &&
-                  !directive.hideStatements.contains(element.name)) ||
-              directive.showStatements.contains(element.name);
-        },
-      );
+            visitedLibraryPaths,
+            checkExports: true,
+            key: directive.key,
+          )
+          .where((element) {
+            return (directive.showStatements.isEmpty &&
+                    directive.hideStatements.isEmpty) ||
+                (directive.hideStatements.isNotEmpty &&
+                    !directive.hideStatements.contains(element.name)) ||
+                directive.showStatements.contains(element.name);
+          });
     }
   }
 }
@@ -71,7 +69,7 @@ class _LibraryDirectives {
     required this.library,
   });
 
-  static _LibraryDirectives? fromExport(LibraryExportElement export) {
+  static _LibraryDirectives? fromExport(LibraryExport export) {
     final library = export.exportedLibrary;
     if (library == null) return null;
 
@@ -92,7 +90,7 @@ class _LibraryDirectives {
     );
   }
 
-  static _LibraryDirectives? fromImport(LibraryImportElement export) {
+  static _LibraryDirectives? fromImport(LibraryImport export) {
     final library = export.importedLibrary;
     if (library == null) return null;
 
@@ -121,7 +119,7 @@ class _LibraryDirectives {
     return _LibraryKey(
       hideStatements: hideStatements,
       showStatements: showStatements,
-      librarySource: library.source.fullName,
+      librarySource: library.firstFragment.source.fullName,
     );
   }
 }
@@ -151,18 +149,22 @@ class _LibraryKey {
   bool operator ==(Object other) {
     return other is _LibraryKey &&
         librarySource == other.librarySource &&
-        const SetEquality<String>()
-            .equals(hideStatements, other.hideStatements) &&
-        const SetEquality<String>()
-            .equals(showStatements, other.showStatements);
+        const SetEquality<String>().equals(
+          hideStatements,
+          other.hideStatements,
+        ) &&
+        const SetEquality<String>().equals(
+          showStatements,
+          other.showStatements,
+        );
   }
 
   @override
   int get hashCode => Object.hash(
-        librarySource,
-        const SetEquality<String>().hash(hideStatements),
-        const SetEquality<String>().hash(showStatements),
-      );
+    librarySource,
+    const SetEquality<String>().hash(hideStatements),
+    const SetEquality<String>().hash(showStatements),
+  );
 
   @override
   String toString() {

@@ -69,7 +69,8 @@ ${_abstractDeepCopyMethods().join()}
     if (cloneableProperties.isEmpty) return '';
 
     return _maybeOverride(
-      doc: '''
+      doc:
+          '''
 ${_copyWithDocs(data.name)}
 ''',
       '''
@@ -170,8 +171,9 @@ ${_deepCopyMethods(isConcrete: true).join()}
     for (final deepCloneableProperty in deepCloneableProperties) {
       var leading = '';
       if (_hasSuperClass &&
-          parent!.deepCloneableProperties
-              .any((c) => c.name == deepCloneableProperty.name)) {
+          parent!.deepCloneableProperties.any(
+            (c) => c.name == deepCloneableProperty.name,
+          )) {
         leading = '@override ';
       }
 
@@ -205,9 +207,11 @@ ${_deepCopyMethods(isConcrete: true).join()}
     required String methodName,
     required List<Property> properties,
   }) {
-    final parameters = properties.map((p) {
-      return '${p.decorators.join()} ${p.type} ${p.name}';
-    }).join(',');
+    final parameters = properties
+        .map((p) {
+          return '${p.decorators.join()} ${p.type} ${p.name}';
+        })
+        .join(',');
 
     return _maybeOverride('''
 @useResult
@@ -233,8 +237,10 @@ $parameters
     return '@pragma(\'vm:prefer-inline\') @override $prototype $body';
   }
 
-  String _ignoreLints(String s,
-          [List<String> lints = const ['cast_nullable_to_non_nullable']]) =>
+  String _ignoreLints(
+    String s, [
+    List<String> lints = const ['cast_nullable_to_non_nullable'],
+  ]) =>
       '''
 // ignore: ${lints.join(', ')}
 $s''';
@@ -280,8 +286,9 @@ $s''';
     }
 
     String parameterToValue(Parameter p) {
-      final propertyGetterForCopyWithParameter =
-          readableProperties.firstWhere((element) => element.name == p.name);
+      final propertyGetterForCopyWithParameter = readableProperties.firstWhere(
+        (element) => element.name == p.name,
+      );
 
       final condition =
           '${_defaultValue(isNullable: p.isNullable)} == ${p.name}';
@@ -373,10 +380,7 @@ $returnType get ${cloneableProperty.name} {
     return '$name${cloneableProperty.genericParameters.append('\$Res')}';
   }
 
-  String _maybeOverride(
-    String res, {
-    String doc = '',
-  }) {
+  String _maybeOverride(String res, {String doc = ''}) {
     return _hasSuperClass ? '$doc@override $res' : '$doc$res';
   }
 

@@ -1,3 +1,6 @@
+// Analyzer 8 marks required replacement element APIs as experimental.
+// ignore_for_file: experimental_member_use
+
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
@@ -36,32 +39,32 @@ class Property {
   }) : type = type ?? 'dynamic';
 
   Property.fromParameter(Parameter p)
-      : this(
-          decorators: p.decorators,
-          name: p.name,
-          isFinal: p.isFinal,
-          doc: p.doc,
-          type: p.type,
-          defaultValueSource: p.defaultValueSource,
-          isNullable: p.isNullable,
-          isDartList: p.isDartList,
-          isDartMap: p.isDartMap,
-          isDartSet: p.isDartSet,
-          isPossiblyDartCollection: p.isPossiblyDartCollection,
-          // TODO: support hasJsonKey
-          hasJsonKey: false,
-        );
+    : this(
+        decorators: p.decorators,
+        name: p.name,
+        isFinal: p.isFinal,
+        doc: p.doc,
+        type: p.type,
+        defaultValueSource: p.defaultValueSource,
+        isNullable: p.isNullable,
+        isDartList: p.isDartList,
+        isDartMap: p.isDartMap,
+        isDartSet: p.isDartSet,
+        isPossiblyDartCollection: p.isPossiblyDartCollection,
+        // TODO: support hasJsonKey
+        hasJsonKey: false,
+      );
 
   static Future<Property> fromFormalParameter(
     FormalParameter parameter,
     BuildStep buildStep, {
     required bool addImplicitFinal,
   }) async {
-    final element = parameter.declaredElement!;
+    final element = parameter.declaredFragment!.element;
 
     final defaultValue = element.defaultValue;
     if (defaultValue != null &&
-        (element.hasRequired || element.isRequiredPositional)) {
+        (element.isRequired || element.isRequiredPositional)) {
       throw InvalidGenerationSourceError(
         '@Default cannot be used on non-optional parameters',
         element: element,
@@ -69,7 +72,7 @@ class Property {
     }
 
     return Property(
-      name: element.name,
+      name: element.name!,
       isNullable: element.type.isNullable,
       isDartList: element.type.isDartCoreList,
       isDartMap: element.type.isDartCoreMap,
@@ -77,7 +80,7 @@ class Property {
       isFinal: addImplicitFinal || element.isFinal,
       doc: parameter.documentation,
       type: parseTypeSource(element),
-      decorators: parseDecorators(element.metadata),
+      decorators: parseDecorators(element.metadata.annotations),
       defaultValueSource: defaultValue,
       hasJsonKey: element.hasJsonKey,
       isPossiblyDartCollection: element.type.isPossiblyDartCollection,
@@ -104,44 +107,44 @@ class Property {
   }
 
   Getter get unimplementedGetter => Getter(
-        name: name,
-        type: type,
-        decorators: decorators,
-        doc: doc,
-        body: ' => throw $privConstUsedErrorVarName;',
-      );
+    name: name,
+    type: type,
+    decorators: decorators,
+    doc: doc,
+    body: ' => throw $privConstUsedErrorVarName;',
+  );
 
   Getter get abstractGetter => Getter(
-        name: name,
-        type: type,
-        decorators: decorators,
-        doc: doc,
-        body: ';',
-      );
+    name: name,
+    type: type,
+    decorators: decorators,
+    doc: doc,
+    body: ';',
+  );
 
   Getter asGetter(String body) => Getter(
-        name: name,
-        type: type,
-        decorators: decorators,
-        doc: doc,
-        body: body,
-      );
+    name: name,
+    type: type,
+    decorators: decorators,
+    doc: doc,
+    body: body,
+  );
 
   Setter get unimplementedSetter => Setter(
-        name: name,
-        type: type,
-        decorators: decorators,
-        doc: doc,
-        body: ' => throw $privConstUsedErrorVarName;',
-      );
+    name: name,
+    type: type,
+    decorators: decorators,
+    doc: doc,
+    body: ' => throw $privConstUsedErrorVarName;',
+  );
 
   Setter get abstractSetter => Setter(
-        name: name,
-        type: type,
-        decorators: decorators,
-        doc: doc,
-        body: ';',
-      );
+    name: name,
+    type: type,
+    decorators: decorators,
+    doc: doc,
+    body: ';',
+  );
 
   Property copyWith({
     String? type,
@@ -156,7 +159,7 @@ class Property {
     bool? hasJsonKey,
     String? doc,
     bool? isPossiblyDartCollection,
-    ParameterElement? parameterElement,
+    FormalParameterElement? parameterElement,
   }) {
     return Property(
       type: type ?? this.type,

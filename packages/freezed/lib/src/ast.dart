@@ -1,3 +1,6 @@
+// Analyzer 8 marks required replacement element APIs as experimental.
+// ignore_for_file: experimental_member_use
+
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/token.dart';
 
@@ -5,9 +8,11 @@ extension AstX on AstNode {
   String get documentation {
     final builder = StringBuffer();
 
-    for (Token? token = beginToken.precedingComments;
-        token != null;
-        token = token.next) {
+    for (
+      Token? token = beginToken.precedingComments;
+      token != null;
+      token = token.next
+    ) {
       builder.writeln(token);
     }
 
@@ -17,13 +22,13 @@ extension AstX on AstNode {
 
 extension ClassX on ClassDeclaration {
   bool get hasCustomToString {
-    final element = declaredElement!;
+    final element = declaredFragment!.element;
 
     for (final type in [
       element,
       ...element.allSupertypes
           .where((e) => !e.isDartCoreObject)
-          .map((e) => e.element)
+          .map((e) => e.element),
     ]) {
       for (final method in type.methods) {
         if (method.name == 'toString') {
@@ -36,13 +41,13 @@ extension ClassX on ClassDeclaration {
   }
 
   bool get hasCustomEquals {
-    final element = declaredElement!;
+    final element = declaredFragment!.element;
 
     for (final type in [
       element,
       ...element.allSupertypes
           .where((e) => !e.isDartCoreObject)
-          .map((e) => e.element)
+          .map((e) => e.element),
     ]) {
       for (final method in type.methods.where((e) => e.isOperator)) {
         if (method.name == '==') {
@@ -56,32 +61,31 @@ extension ClassX on ClassDeclaration {
 
 extension ConstructorX on ConstructorDeclaration {
   String get fullName {
-    // ignore: deprecated_member_use, latest analyzer with enclosingElement3 not available in stable channel
-    final classElement = declaredElement!.enclosingElement3;
+    final classElement = declaredFragment!.element.enclosingElement;
 
-    var generics =
-        classElement.typeParameters.map((e) => '\$${e.name}').join(', ');
+    var generics = classElement.typeParameters
+        .map((e) => '\$${e.name}')
+        .join(', ');
     if (generics.isNotEmpty) {
       generics = '<$generics>';
     }
 
-    // ignore: deprecated_member_use, latest analyzer with enclosingElement3 not available in stable channel
-    final className = classElement.enclosingElement3.name;
+    final className = classElement.name!;
 
     return name == null ? '$className$generics' : '$className$generics.$name';
   }
 
   String get escapedName {
-    // ignore: deprecated_member_use, latest analyzer with enclosingElement3 not available in stable channel
-    final classElement = declaredElement!.enclosingElement3;
+    final classElement = declaredFragment!.element.enclosingElement;
 
-    var generics =
-        classElement.typeParameters.map((e) => '\$${e.name}').join(', ');
+    var generics = classElement.typeParameters
+        .map((e) => '\$${e.name}')
+        .join(', ');
     if (generics.isNotEmpty) {
       generics = '<$generics>';
     }
 
-    final escapedElementName = classElement.name.replaceAll(r'$', r'\$');
+    final escapedElementName = classElement.name!.replaceAll(r'$', r'\$');
     final escapedConstructorName = name?.lexeme.replaceAll(r'$', r'\$');
 
     return escapedConstructorName == null

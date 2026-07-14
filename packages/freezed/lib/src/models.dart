@@ -97,8 +97,6 @@ class Data with _$Data {
 
 @freezed
 class GlobalData with _$GlobalData {
-  factory GlobalData({
-    required bool hasJson,
-    required bool hasDiagnostics,
-  }) = _GlobalData;
+  factory GlobalData({required bool hasJson, required bool hasDiagnostics}) =
+      _GlobalData;
 }

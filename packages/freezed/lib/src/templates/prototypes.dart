@@ -1,3 +1,6 @@
+// Analyzer 8 marks required replacement element APIs as experimental.
+// ignore_for_file: deprecated_member_use
+
 import 'package:analyzer/dart/element/element.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:source_gen/source_gen.dart';
@@ -19,20 +22,23 @@ String wrapClassField(String name) {
 extension FreezedElementAnnotation on ElementAnnotation {
   /// if the element is decorated with `@Default(value)`
   bool get isDefault {
-    return const TypeChecker.fromRuntime(Default)
-        .isExactlyType(computeConstantValue()!.type!);
+    return const TypeChecker.fromRuntime(
+      Default,
+    ).isExactlyType(computeConstantValue()!.type!);
   }
 
   /// if the element is decorated with `@With<Type>`
   bool get isWith {
-    return const TypeChecker.fromRuntime(With)
-        .isExactlyType(computeConstantValue()!.type!);
+    return const TypeChecker.fromRuntime(
+      With,
+    ).isExactlyType(computeConstantValue()!.type!);
   }
 
   /// if the element is decorated with `@Implements<Type>`
   bool get isImplements {
-    return const TypeChecker.fromRuntime(Implements)
-        .isExactlyType(computeConstantValue()!.type!);
+    return const TypeChecker.fromRuntime(
+      Implements,
+    ).isExactlyType(computeConstantValue()!.type!);
   }
 }
 
@@ -151,18 +157,19 @@ String _whenPrototype(
     name: name,
     ctor2parameters: (constructor) {
       return ParametersTemplate([
-        ...constructor.parameters.requiredPositionalParameters
-            .map((e) => e.copyWith(isFinal: false)),
-        ...constructor.parameters.optionalPositionalParameters
-            .map((e) => e.copyWith(
-                  isFinal: false,
-                  showDefaultValue: false,
-                )),
-        ...constructor.parameters.namedParameters.map((e) => e.copyWith(
-              isRequired: false,
-              isFinal: false,
-              showDefaultValue: false,
-            )),
+        ...constructor.parameters.requiredPositionalParameters.map(
+          (e) => e.copyWith(isFinal: false),
+        ),
+        ...constructor.parameters.optionalPositionalParameters.map(
+          (e) => e.copyWith(isFinal: false, showDefaultValue: false),
+        ),
+        ...constructor.parameters.namedParameters.map(
+          (e) => e.copyWith(
+            isRequired: false,
+            isFinal: false,
+            showDefaultValue: false,
+          ),
+        ),
       ]);
     },
   );
@@ -178,7 +185,8 @@ String _unionPrototype(
   final returnType = isReturnTypeNullable ? 'TResult?' : 'TResult';
 
   final buffer = StringBuffer(
-      '@optionalTypeArgs $returnType $name<TResult extends Object?>(');
+    '@optionalTypeArgs $returnType $name<TResult extends Object?>(',
+  );
 
   final parameters = <CallbackParameter>[];
   for (final constructor in allConstructors) {
@@ -229,7 +237,7 @@ String _unionPrototype(
 }
 
 bool isDefaultConstructor(ConstructorElement constructor) {
-  return constructor.name.isEmpty;
+  return constructor.name == 'new';
 }
 
 String constructorNameToCallbackName(String constructorName) {

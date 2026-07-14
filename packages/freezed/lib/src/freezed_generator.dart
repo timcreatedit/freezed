@@ -1,3 +1,6 @@
+// Analyzer 8 marks required replacement element APIs as experimental.
+// ignore_for_file: deprecated_member_use, experimental_member_use
+
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
@@ -81,7 +84,7 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
     if (declaration is! ClassDeclaration) {
       throw InvalidGenerationSourceError(
         '@freezed can only be applied on classes.',
-        element: declaration.declaredElement,
+        element: declaration.declaredFragment!.element,
       );
     }
 
@@ -91,7 +94,7 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
 
     final configs = _parseConfig(annotation);
 
-    for (final field in declaration.declaredElement!.fields) {
+    for (final field in declaration.declaredFragment!.element.fields) {
       _assertValidFieldUsage(field, shouldUseExtends: shouldUseExtends);
     }
 
@@ -137,14 +140,14 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
       makeCollectionsImmutable: configs.makeCollectionsUnmodifiable!,
       constructors: constructorsNeedsGeneration,
       concretePropertiesName: [
-        for (final p in declaration.declaredElement!.fields)
-          if (!p.isStatic) p.name,
+        for (final p in declaration.declaredFragment!.element.fields)
+          if (!p.isStatic) p.name!,
       ],
       genericsDefinitionTemplate: GenericsDefinitionTemplate.fromGenericElement(
-        declaration.declaredElement!.typeParameters,
+        declaration.declaredFragment!.element.typeParameters,
       ),
       genericsParameterTemplate: GenericsParameterTemplate.fromGenericElement(
-        declaration.declaredElement!.typeParameters,
+        declaration.declaredFragment!.element.typeParameters,
       ),
     );
   }
@@ -159,7 +162,7 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
       throw InvalidGenerationSourceError(
         'Classes decorated with @freezed can only have a single non-factory'
         ', without parameters, and named MyClass._()',
-        element: constructor.declaredElement,
+        element: constructor.declaredFragment!.element,
       );
     }
   }
@@ -169,8 +172,7 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
     required String className,
   }) {
     for (final parameter in constructor.parameters.parameters) {
-      final parameterElement = parameter.declaredElement;
-      if (parameterElement == null) continue;
+      final parameterElement = parameter.declaredFragment!.element;
 
       if (parameterElement.type.nullabilitySuffix !=
               NullabilitySuffix.question &&
@@ -181,7 +183,7 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
 
         throw InvalidGenerationSourceError(
           'The parameter `${parameter.name}` of `$className$ctorName` is non-nullable but is neither required nor marked with @Default',
-          element: parameter.declaredElement,
+          element: parameter.declaredFragment!.element,
         );
       }
     }
@@ -243,8 +245,9 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
     final result = CommonProperties();
     if (constructorsNeedsGeneration.length == 1) {
       result.readableProperties.addAll(
-        constructorsNeedsGeneration.first.parameters.allParameters
-            .map(Property.fromParameter),
+        constructorsNeedsGeneration.first.parameters.allParameters.map(
+          Property.fromParameter,
+        ),
       );
       result.cloneableProperties.addAll(result.readableProperties);
       return result;
@@ -265,11 +268,11 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
         // be present in the abstract class.
         if (matchingParameter == null) continue parameterLoop;
 
-        commonTypeBetweenAllUnionConstructors =
-            library.typeSystem.leastUpperBound(
-          commonTypeBetweenAllUnionConstructors,
-          matchingParameter.parameterElement!.type,
-        );
+        commonTypeBetweenAllUnionConstructors = library.typeSystem
+            .leastUpperBound(
+              commonTypeBetweenAllUnionConstructors,
+              matchingParameter.parameterElement!.type,
+            );
       }
 
       final matchingParameters = constructorsNeedsGeneration
@@ -284,8 +287,9 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
                 commonTypeBetweenAllUnionConstructors,
       );
 
-      final nonNullableCommonType = library.typeSystem
-          .promoteToNonNull(commonTypeBetweenAllUnionConstructors);
+      final nonNullableCommonType = library.typeSystem.promoteToNonNull(
+        commonTypeBetweenAllUnionConstructors,
+      );
 
       final didDowncast = matchingParameters.any(
         (element) =>
@@ -337,10 +341,7 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
         result.cloneableProperties.add(
           Property(
             isFinal: isFinal,
-            type: resolveFullTypeStringFrom(
-              library,
-              copyWithType,
-            ),
+            type: resolveFullTypeStringFrom(library, copyWithType),
             isNullable: copyWithType.isNullable,
             isDartList: copyWithType.isDartCoreList,
             isDartMap: copyWithType.isDartCoreMap,
@@ -377,7 +378,7 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
       }
 
       final redirectedName =
-          constructor.redirectedConstructor?.type.name2.lexeme;
+          constructor.redirectedConstructor?.type.name.lexeme;
 
       if (redirectedName == null) {
         _assertValidNormalConstructorUsage(
@@ -396,7 +397,7 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
         ConstructorDetails(
           asserts: _parseAsserts(constructor).toList(),
           name: constructor.name?.lexeme ?? '',
-          unionValue: constructor.declaredElement!.unionValue(
+          unionValue: constructor.declaredFragment!.element.unionValue(
             options.unionValueCase,
           ),
           isConst: constructor.constKeyword != null,
@@ -413,9 +414,10 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
           decorators: constructor.metadata
               .where((element) {
                 final elementSourceUri =
-                    element.element?.declaration?.librarySource?.uri;
+                    element.element?.library?.firstFragment.source.uri;
 
-                final isFreezedAnnotation = elementSourceUri != null &&
+                final isFreezedAnnotation =
+                    elementSourceUri != null &&
                     elementSourceUri.scheme == 'package' &&
                     elementSourceUri.pathSegments.isNotEmpty &&
                     elementSourceUri.pathSegments.first == 'freezed_annotation';
@@ -424,21 +426,24 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
               })
               .map((e) => e.toSource())
               .toList(),
-          withDecorators: _withDecorationTypes(constructor.declaredElement!)
-              .toSet()
-              .toList(),
-          implementsDecorators:
-              _implementsDecorationTypes(constructor.declaredElement!)
-                  .toSet()
-                  .toList(),
-          isDefault: isDefaultConstructor(constructor.declaredElement!),
-          hasJsonSerializable: constructor.declaredElement!.hasJsonSerializable,
-          isFallback: constructor.declaredElement!
-              .isFallbackUnion(options.fallbackUnion),
+          withDecorators: _withDecorationTypes(
+            constructor.declaredFragment!.element,
+          ).toSet().toList(),
+          implementsDecorators: _implementsDecorationTypes(
+            constructor.declaredFragment!.element,
+          ).toSet().toList(),
+          isDefault: isDefaultConstructor(
+            constructor.declaredFragment!.element,
+          ),
+          hasJsonSerializable:
+              constructor.declaredFragment!.element.hasJsonSerializable,
+          isFallback: constructor.declaredFragment!.element.isFallbackUnion(
+            options.fallbackUnion,
+          ),
           cloneableProperties: _cloneableProperties(
             buildStep,
-            declaration.declaredElement!,
-            constructor.declaredElement!,
+            declaration.declaredFragment!.element,
+            constructor.declaredFragment!.element,
           ).toList(),
           parameters: await ParametersTemplate.fromParameterList(
             buildStep,
@@ -453,21 +458,21 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
     if (result.isEmpty) {
       throw InvalidGenerationSourceError(
         'Marked ${declaration.name} with @freezed, but freezed has nothing to generate',
-        element: declaration.declaredElement,
+        element: declaration.declaredFragment!.element,
       );
     }
 
     if (result.length > 1 && result.any((c) => c.name.startsWith('_'))) {
       throw InvalidGenerationSourceError(
         'A freezed union cannot have private constructors',
-        element: declaration.declaredElement,
+        element: declaration.declaredFragment!.element,
       );
     }
 
     if (options.fallbackUnion != null && result.none((c) => c.isFallback)) {
       throw InvalidGenerationSourceError(
         'Fallback union was specified but no ${options.fallbackUnion} constructor exists.',
-        element: declaration.declaredElement,
+        element: declaration.declaredFragment!.element,
       );
     }
 
@@ -475,7 +480,7 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
   }
 
   Iterable<String> _withDecorationTypes(ConstructorElement constructor) sync* {
-    for (final metadata in constructor.metadata) {
+    for (final metadata in constructor.metadata.annotations) {
       if (!metadata.isWith) continue;
       final object = metadata.computeConstantValue()!;
 
@@ -494,7 +499,7 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
   Iterable<String> _implementsDecorationTypes(
     ConstructorElement constructor,
   ) sync* {
-    for (final metadata in constructor.metadata) {
+    for (final metadata in constructor.metadata.annotations) {
       if (!metadata.isImplements) continue;
       final object = metadata.computeConstantValue()!;
 
@@ -515,7 +520,7 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
     ClassElement element,
     ConstructorElement constructor,
   ) sync* {
-    for (final parameter in constructor.parameters) {
+    for (final parameter in constructor.formalParameters) {
       final type = parseTypeSource(parameter);
 
       final parameterType = parameter.type;
@@ -536,13 +541,12 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
       if (configs.copyWith != true) continue;
 
       yield DeepCloneableProperty(
-        name: parameter.name,
+        name: parameter.name!,
         type: type!,
         nullable: parameter.type.isNullable,
-        typeName: typeElement.name,
+        typeName: typeElement.name!,
         genericParameters: GenericsParameterTemplate(
-          (parameter.type as InterfaceType)
-              .typeArguments
+          (parameter.type as InterfaceType).typeArguments
               .map((e) => e.getDisplayString())
               .toList(),
         ),
@@ -555,15 +559,17 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
     CommonProperties commonProperties,
   ) sync* {
     for (final commonProperty in commonProperties.cloneableProperties) {
-      final commonGetter = commonProperties.readableProperties
-          .firstWhereOrNull((e) => e.name == commonProperty.name);
+      final commonGetter = commonProperties.readableProperties.firstWhereOrNull(
+        (e) => e.name == commonProperty.name,
+      );
       final deepCopyProperty = constructors.first.cloneableProperties
           .firstWhereOrNull((e) => e.name == commonProperty.name);
 
       if (deepCopyProperty == null || commonGetter == null) continue;
 
       yield deepCopyProperty.copyWith(
-        nullable: deepCopyProperty.nullable ||
+        nullable:
+            deepCopyProperty.nullable ||
             commonProperty.isNullable ||
             commonGetter.isNullable,
       );
@@ -682,9 +688,9 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
   Iterable<AssertTemplate> _parseAsserts(
     ConstructorDeclaration constructor,
   ) sync* {
-    for (final meta in const TypeChecker.fromRuntime(Assert).annotationsOf(
-      constructor.declaredElement!,
-    )) {
+    for (final meta in const TypeChecker.fromRuntime(
+      Assert,
+    ).annotationsOf(constructor.declaredFragment!.element)) {
       yield AssertTemplate(
         eval: meta.getField('eval')!.toStringValue(),
         message: meta.getField('message')!.toStringValue(),
@@ -699,10 +705,7 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
   }
 
   @override
-  Iterable<Object> generateForData(
-    GlobalData globalData,
-    Data data,
-  ) sync* {
+  Iterable<Object> generateForData(GlobalData globalData, Data data) sync* {
     if (data.generateFromJson) {
       yield FromJson(
         name: data.name,
@@ -714,8 +717,9 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
       );
     }
 
-    final commonProperties =
-        _commonParametersBetweenAllConstructors(data.constructors);
+    final commonProperties = _commonParametersBetweenAllConstructors(
+      data.constructors,
+    );
 
     final commonCopyWith = !data.generateCopyWith
         ? null
@@ -764,10 +768,11 @@ class FreezedGenerator extends ParserGenerator<GlobalData, Data, Freezed> {
   GlobalData parseGlobalData(List<CompilationUnit> units) {
     return GlobalData(
       hasJson: units.any(
-        (unit) => unit.declaredElement!.library.importsJsonSerializable,
+        (unit) =>
+            unit.declaredFragment!.element.library.importsJsonSerializable,
       ),
       hasDiagnostics: units.any(
-        (unit) => unit.declaredElement!.library.importsDiagnosticable,
+        (unit) => unit.declaredFragment!.element.library.importsDiagnosticable,
       ),
     );
   }
@@ -791,27 +796,27 @@ extension on LibraryElement {
 
 extension on Element {
   bool get hasJsonSerializable {
-    return const TypeChecker.fromRuntime(JsonSerializable).hasAnnotationOf(
-      this,
-      throwOnUnresolved: false,
-    );
+    return const TypeChecker.fromRuntime(
+      JsonSerializable,
+    ).hasAnnotationOf(this, throwOnUnresolved: false);
   }
 }
 
 extension on ConstructorElement {
   bool isFallbackUnion(String? fallbackConstructorName) {
-    final constructorName = isDefaultConstructor(this) ? 'default' : name;
+    final constructorName = isDefaultConstructor(this) ? 'default' : name!;
     return constructorName == fallbackConstructorName;
   }
 
   String unionValue(FreezedUnionCase? unionCase) {
-    final annotation = const TypeChecker.fromRuntime(FreezedUnionValue)
-        .firstAnnotationOf(this, throwOnUnresolved: false);
+    final annotation = const TypeChecker.fromRuntime(
+      FreezedUnionValue,
+    ).firstAnnotationOf(this, throwOnUnresolved: false);
     if (annotation != null) {
       return annotation.getField('value')!.toStringValue()!;
     }
 
-    final constructorName = isDefaultConstructor(this) ? 'default' : name;
+    final constructorName = isDefaultConstructor(this) ? 'default' : name!;
     switch (unionCase) {
       case null:
       case FreezedUnionCase.none:

@@ -1,3 +1,6 @@
+// Analyzer 8 marks required replacement element APIs as experimental.
+// ignore_for_file: experimental_member_use
+
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/dart/element/type.dart';
@@ -11,7 +14,9 @@ extension DartTypeX on DartType {
   }
 
   bool get isNullable {
-    if (isDynamic2 || nullabilitySuffix == NullabilitySuffix.question) {
+    if (isDynamic2 ||
+        isDartCoreNull ||
+        nullabilitySuffix == NullabilitySuffix.question) {
       return true;
     }
 
@@ -37,13 +42,8 @@ Element? _getElementForType(DartType type) {
 }
 
 /// Renders a type based on its string + potential import alias
-String resolveFullTypeStringFrom(
-  LibraryElement originLibrary,
-  DartType type,
-) {
-  final owner = originLibrary.units
-      .expand((e) => e.libraryImportPrefixes)
-      .firstWhereOrNull((e) {
+String resolveFullTypeStringFrom(LibraryElement originLibrary, DartType type) {
+  final owner = originLibrary.firstFragment.prefixes.firstWhereOrNull((e) {
     return e.imports.any((l) {
       return l.importedLibrary!.anyTransitiveExport((library) {
         return library.id == _getElementForType(type)?.library?.id;
@@ -66,7 +66,7 @@ String resolveFullTypeStringFrom(
   //
   // Instead of 'SomeTypedef'
   if (type is FunctionType && type.alias?.element != null) {
-    displayType = type.alias!.element.name;
+    displayType = type.alias!.element.name!;
     if (type.alias!.typeArguments.isNotEmpty) {
       displayType += '<${type.alias!.typeArguments.join(', ')}>';
     }
@@ -89,11 +89,7 @@ String resolveFullTypeStringFrom(
       type.typeArguments.any((e) => e is InvalidType)) {
     final dynamicType = type.element.library.typeProvider.dynamicType;
     var modified = type;
-    modified.typeArguments
-      ..replaceWhere(
-        (t) => t is InvalidType,
-        dynamicType,
-      );
+    modified.typeArguments..replaceWhere((t) => t is InvalidType, dynamicType);
     displayType = modified.getDisplayString();
   }
 

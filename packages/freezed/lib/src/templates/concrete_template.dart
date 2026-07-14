@@ -1,3 +1,6 @@
+// Analyzer 8 marks required replacement element APIs as experimental.
+// ignore_for_file: deprecated_member_use, experimental_member_use
+
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:freezed/src/freezed_generator.dart';
@@ -36,8 +39,8 @@ class Concrete {
 
   late final bool _hasUnionKeyProperty =
       (data.generateToJson || data.generateFromJson) &&
-          data.constructors.length > 1 &&
-          constructor.impliedProperties.every((e) => e.name != data.unionKey);
+      data.constructors.length > 1 &&
+      constructor.impliedProperties.every((e) => e.name != data.unionKey);
 
   @override
   String toString() {
@@ -244,14 +247,17 @@ ${copyWith?.abstractCopyWithGetter ?? ''}
 
           return [
             p.copyWith(name: '_${p.name}', decorators: const []),
-            if (p.isNullable) annotatedProperty.asGetter(''' {
+            if (p.isNullable)
+              annotatedProperty.asGetter(''' {
   final value = _${p.name};
   if (value == null) return null;
   $isAlreadyUnmodifiableCheck
   // ignore: implicit_dynamic_type
   return $viewType(value);
 }
-''') else annotatedProperty.asGetter(''' {
+''')
+            else
+              annotatedProperty.asGetter(''' {
   $isAlreadyUnmodifiableCheck
   // ignore: implicit_dynamic_type
   return $viewType(_${p.name});
@@ -281,10 +287,14 @@ final String \$type;
   }
 
   String get _fromJsonArgs => fromJsonArguments(
-      data.genericsParameterTemplate, data.genericArgumentFactories);
+    data.genericsParameterTemplate,
+    data.genericArgumentFactories,
+  );
 
   String get _fromJsonParams => fromJsonParameters(
-      data.genericsParameterTemplate, data.genericArgumentFactories);
+    data.genericsParameterTemplate,
+    data.genericArgumentFactories,
+  );
 
   String get _redirectedFromJsonConstructor {
     if (!data.generateFromJson) return '';
@@ -299,10 +309,14 @@ final String \$type;
   }
 
   String get _toJsonParams => toJsonParameters(
-      data.genericsParameterTemplate, data.genericArgumentFactories);
+    data.genericsParameterTemplate,
+    data.genericArgumentFactories,
+  );
 
   String get _toJsonArgs => toJsonArguments(
-      data.genericsParameterTemplate, data.genericArgumentFactories);
+    data.genericsParameterTemplate,
+    data.genericArgumentFactories,
+  );
 
   String get _toJson {
     if (!data.generateToJson) return '';
@@ -369,12 +383,14 @@ ${mapOrNullPrototype(data.constructors, data.genericsParameterTemplate)} {
   String get _maybeWhen {
     if (!data.when.maybeWhen) return '';
 
-    var callbackParameters = constructor.impliedProperties.map((e) {
-      if (data.constructors.any((c) => c.callbackName == e.name)) {
-        return 'this.${e.name}';
-      }
-      return e.name;
-    }).join(',');
+    var callbackParameters = constructor.impliedProperties
+        .map((e) {
+          if (data.constructors.any((c) => c.callbackName == e.name)) {
+            return 'this.${e.name}';
+          }
+          return e.name;
+        })
+        .join(',');
 
     return '''
 @override
@@ -389,12 +405,14 @@ ${maybeWhenPrototype(data.constructors)} {
   String get _when {
     if (!data.when.when) return '';
 
-    var callbackParameters = constructor.impliedProperties.map((e) {
-      if (data.constructors.any((c) => c.callbackName == e.name)) {
-        return 'this.${e.name}';
-      }
-      return e.name;
-    }).join(',');
+    var callbackParameters = constructor.impliedProperties
+        .map((e) {
+          if (data.constructors.any((c) => c.callbackName == e.name)) {
+            return 'this.${e.name}';
+          }
+          return e.name;
+        })
+        .join(',');
 
     return '''
 @override
@@ -406,12 +424,14 @@ ${whenPrototype(data.constructors)} {
   String get _whenOrNull {
     if (!data.when.whenOrNull) return '';
 
-    var callbackParameters = constructor.impliedProperties.map((e) {
-      if (data.constructors.any((c) => c.callbackName == e.name)) {
-        return 'this.${e.name}';
-      }
-      return e.name;
-    }).join(',');
+    var callbackParameters = constructor.impliedProperties
+        .map((e) {
+          if (data.constructors.any((c) => c.callbackName == e.name)) {
+            return 'this.${e.name}';
+          }
+          return e.name;
+        })
+        .join(',');
 
     return '''
 @override
@@ -527,19 +547,20 @@ int get hashCode => Object.hash(${hashedProperties.join(',')});
   }
 }
 
-extension DefaultValue on ParameterElement {
+extension DefaultValue on FormalParameterElement {
   /// Returns the sources of the default value associated with a `@Default`,
   /// or `null` if no `@Default` are specified.
   String? get defaultValue {
     const matcher = TypeChecker.fromRuntime(Default);
 
-    for (final meta in metadata) {
+    for (final meta in metadata.annotations) {
       final obj = meta.computeConstantValue()!;
       if (matcher.isExactlyType(obj.type!)) {
         final source = meta.toSource();
         final res = source.substring('@Default('.length, source.length - 1);
 
-        var needsConstModifier = !declaration.type.isDartCoreString &&
+        var needsConstModifier =
+            !type.isDartCoreString &&
             !res.trimLeft().startsWith('const') &&
             (res.contains('(') || res.contains('[') || res.contains('{'));
 
@@ -561,10 +582,15 @@ extension DefaultValue on ParameterElement {
 String? parseTypeSource(VariableElement element) {
   String? type = element.type.getDisplayString();
 
+  final fragment = element.firstFragment;
+  final nameOffset = fragment.nameOffset;
   if ((type.contains('dynamic') || type.contains('InvalidType')) &&
-      element.nameOffset > 0) {
-    final source =
-        element.source!.contents.data.substring(0, element.nameOffset);
+      nameOffset != null &&
+      nameOffset > 0) {
+    final source = fragment.libraryFragment!.source.contents.data.substring(
+      0,
+      nameOffset,
+    );
     final eleType = element.type;
     if (eleType.isDynamic2) {
       final match = RegExp(r'([$\w]+\??)\s+$').firstMatch(source);
@@ -575,8 +601,5 @@ String? parseTypeSource(VariableElement element) {
     }
   }
 
-  return resolveFullTypeStringFrom(
-    element.library!,
-    element.type,
-  );
+  return resolveFullTypeStringFrom(element.library!, element.type);
 }
